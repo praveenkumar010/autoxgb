@@ -18,15 +18,29 @@ def _regression_data():
     return X, y
 
 
-def test_regression_r2_score_gives_finite_trial_scores(monkeypatch):
+@pytest.mark.parametrize("metric", ["r2_score", "rmse"])
+def test_regression_reports_finite_trial_scores(monkeypatch, metric):
     X, y = _regression_data()
     study = optuna.create_study(direction="maximize")
     monkeypatch.setattr(optuna, "create_study", lambda **kwargs: study)
-    trainer = AutoXGBTrainer(task="regression", n_trials=2, metric="r2_score")
-    trainer.fit(X, y)
+    trainer = AutoXGBTrainer(task="regression", n_trials=2, metric=metric)
+    progress = []
+    trainer.fit(X, y, progress_callback=progress.append)
 
     assert len(study.trials) == 2
     assert all(math.isfinite(trial.value) for trial in study.trials)
+    assert len(progress) == 2
+    for event, trial in zip(progress, study.trials, strict=True):
+        assert event["trial"] == trial.number + 1
+        assert event["n_trials"] == 2
+        assert event["metric"] == metric
+        assert event["duration_seconds"] >= 0
+        assert event["best_value"] >= event["value"]
+        assert event["params"] == trial.params
+        assert event["value"] == trial.value
+        assert event["state"] == "complete"
+        if metric == "rmse":
+            assert event["value"] <= 0
     assert trainer.training_metrics is not None
     assert "r2_score" in trainer.training_metrics
     assert trainer.training_metrics["r2_score"] == trainer.training_metrics["r2"]

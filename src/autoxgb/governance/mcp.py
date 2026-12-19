@@ -188,7 +188,8 @@ def create_governed_server(workspace: Workspace | None = None) -> Any:
     @_structured
     def experiment_report(experiment_id: str) -> dict[str, Any]:
         """Counts of fits, attempts, trials and leakage checks; each fit's features and
-        development metrics; holdout state and, once unsealed, the OOT metrics."""
+        development metrics and finite completed objective score summaries (loss
+        objectives are negated); holdout state and, once unsealed, the OOT metrics."""
         return experiment(experiment_id).report()
 
     @mcp.tool(annotations=WRITES)

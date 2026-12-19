@@ -50,6 +50,16 @@ def _fit_counts(counts: dict[str, int]) -> dict[str, int]:
     }
 
 
+def _trial_score_summary(values: list[float]) -> dict[str, int | float | None]:
+    """Summarise finite, completed Optuna objectives for one fit."""
+    return {
+        "count": len(values),
+        "min": min(values) if values else None,
+        "median": float(np.median(values)) if values else None,
+        "max": max(values) if values else None,
+    }
+
+
 def list_experiments(
     workspace: Workspace | None = None, *, include_status: bool = False
 ) -> list[dict[str, Any]]:
@@ -524,8 +534,22 @@ class GovernedExperiment:
         }
 
     def report(self) -> dict[str, Any]:
-        """Everything a reviewer needs to judge the experiment's search, in one object."""
+        """Everything a reviewer needs to judge the experiment's search, in one object.
+
+        Trial score summaries use finite completed objectives only (the maximised
+        Optuna objective, including negated loss metrics). Older ledger entries
+        without scores are not counted.
+        """
         fits = self.ledger.entries("fit")
+        scores_by_fit: dict[int, list[float]] = {}
+        for trial in self.ledger.entries("trial"):
+            value = trial.get("value")
+            if (
+                trial.get("state") == "complete"
+                and isinstance(value, (int, float))
+                and np.isfinite(value)
+            ):
+                scores_by_fit.setdefault(trial["fit"], []).append(float(value))
         unseal = self.holdout.unseal_entry if self.holdout else None
         holdout: dict[str, Any] | None = None
         if self.holdout is not None:
@@ -566,6 +590,7 @@ class GovernedExperiment:
                     "fit": f["fit"],
                     "model_id": f["model_id"],
                     "n_trials": f["params"].get("n_trials"),
+                    "trial_scores": _trial_score_summary(scores_by_fit.get(f["fit"], [])),
                     "n_features": len(f.get("features") or []),
                     "dropped_columns": f.get("dropped_columns"),
                     "acknowledged": f.get("acknowledged"),

@@ -379,6 +379,19 @@ def test_governed_flow(tmp_path: Path, credit_csv: Path, monkeypatch):
         "leakage_checks": 4,
         "holdout_evaluations": 1,
     }
+    trials = exp.ledger.entries("trial")
+    assert len(trials) == 3
+    assert all(t["state"] == "complete" for t in trials)
+    assert all(t["params"]["max_depth"] >= 3 for t in trials)
+    assert all(np.isfinite(t["value"]) for t in trials)
+    for fit_summary in summary["fits"]:
+        values = [t["value"] for t in trials if t["fit"] == fit_summary["fit"]]
+        assert fit_summary["trial_scores"] == {
+            "count": len(values),
+            "min": min(values),
+            "median": float(np.median(values)),
+            "max": max(values),
+        }
     assert summary["holdout"]["state"] == "unsealed"
     assert summary["holdout"]["fits_after_unseal"] == 1
     assert summary["ledger_intact"]
@@ -393,6 +406,43 @@ def test_governed_flow(tmp_path: Path, credit_csv: Path, monkeypatch):
     gov = json.loads(Path(card["inventory_path"]).read_text())["governance"]
     assert gov["trials_in_experiment"] == 3
     assert gov["holdout"]["unsealed_for"] == fit["model_id"]
+
+
+def test_trial_score_summary_ignores_legacy_and_incomplete_trials(tmp_path: Path, credit_csv: Path):
+    exp = GovernedExperiment.start(credit_csv, "default", workspace=Workspace(tmp_path / "ws"))
+    # Old ledgers have no score or trial state; they must remain readable.
+    exp.ledger.append("trial", fit=1, trial=1, best_value=0.9)
+    exp.ledger.append("fit", fit=1, model_id="legacy", params={"n_trials": 1})
+
+    for number, (state, value) in enumerate(
+        [
+            ("complete", -2.0),
+            ("pruned", 10.0),
+            ("fail", None),
+            ("complete", float("inf")),
+            ("complete", -4.0),
+        ],
+        start=1,
+    ):
+        exp.ledger.append("trial", fit=2, trial=number, state=state, value=value, params={})
+    exp.ledger.append("fit", fit=2, model_id="new", params={"n_trials": 5})
+
+    report = exp.report()
+    assert report["fits"][0]["trial_scores"] == {
+        "count": 0,
+        "min": None,
+        "median": None,
+        "max": None,
+    }
+    assert report["fits"][1]["trial_scores"] == {
+        "count": 2,
+        "min": -4.0,
+        "median": -3.0,
+        "max": -2.0,
+    }
+    assert report["counts"]["trials"] == 6
+    assert report["ledger_intact"]
+    json.dumps(report, allow_nan=False)
 
 
 def test_governed_card_distinguishes_development_from_holdout(tmp_path: Path, credit_csv: Path):

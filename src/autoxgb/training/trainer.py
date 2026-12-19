@@ -375,7 +375,10 @@ class AutoXGBTrainer:
             test_size: Fraction of rows or periods held out (the most recent when
                 ``time_column`` is set, a random sample otherwise)
             progress_callback: Called after every Optuna trial with a dict
-                ``{"trial", "n_trials", "best_value", "metric", "duration_seconds"}``
+                containing trial number, total trials, best value, metric, duration,
+                sampled Optuna parameters, trial value and trial state. Values are the
+                maximised objective (negative for loss metrics); a pruned trial may
+                have an intermediate value. Missing or non-finite values are None.
             evaluation_only: Group columns kept outside X, with the same index and row order.
                 Only supported with an internal binary classification holdout.
             min_group_size: Minimum holdout rows per group for display and comparison.
@@ -773,6 +776,7 @@ class AutoXGBTrainer:
                     best = study.best_value
                 except ValueError:
                     best = None
+                value = trial.value
                 progress_callback(
                     {
                         "trial": trial.number + 1,
@@ -782,6 +786,9 @@ class AutoXGBTrainer:
                         "n_trials": self.n_trials,
                         "best_value": best,
                         "metric": self.optimisation_metric,
+                        "params": dict(trial.params),
+                        "value": float(value) if value is not None and np.isfinite(value) else None,
+                        "state": trial.state.name.lower(),
                     }
                 )
 
