@@ -75,6 +75,11 @@ class AutoTemporalFeatures:
         self.selected_lags_: List[int] = []
         self.feature_names_: List[str] = []
 
+    @property
+    def _frequency_alias(self) -> str:
+        """Use the legacy internal aliases for modern pandas frequencies."""
+        return {"h": "H", "min": "T", "s": "S"}.get(self.frequency, self.frequency)
+
     def analyze(self, data: pd.DataFrame) -> Dict[str, Any]:
         """Analyze time-series characteristics.
 
@@ -147,7 +152,7 @@ class AutoTemporalFeatures:
         else:
             # Use default period based on frequency
             default_periods = {"D": 7, "H": 24, "T": 60, "W": 4, "M": 12}
-            self.detected_period_ = default_periods.get(self.frequency, 7)
+            self.detected_period_ = default_periods.get(self._frequency_alias, 7)
 
         # Use specified period if provided
         period = self.seasonal_period or self.detected_period_
@@ -272,7 +277,7 @@ class AutoTemporalFeatures:
         df["is_year_end"] = ts.dt.is_year_end.astype(int)
 
         # Hour and minute for intraday data
-        if self.frequency in ["H", "T", "S"]:
+        if self._frequency_alias in ["H", "T", "S"]:
             df["hour"] = ts.dt.hour
             df["minute"] = ts.dt.minute
 

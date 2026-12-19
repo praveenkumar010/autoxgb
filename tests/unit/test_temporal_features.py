@@ -275,6 +275,42 @@ class TestAutoTemporalFeatures:
         assert "hour_sin" in df_transformed.columns
         assert "hour_cos" in df_transformed.columns
 
+    @pytest.mark.parametrize(
+        "alias, pandas_frequency, expected_period",
+        [
+            ("H", "h", 24),
+            ("h", "h", 24),
+            ("T", "min", 60),
+            ("min", "min", 60),
+            ("S", "s", 7),
+            ("s", "s", 7),
+        ],
+    )
+    def test_intraday_frequency_aliases(
+        self, alias, pandas_frequency, expected_period, monkeypatch
+    ):
+        """Modern and legacy pandas aliases produce the same intraday features."""
+        dates = pd.date_range("2024-01-01", periods=96, freq=pandas_frequency)
+        df = pd.DataFrame({"ts": dates, "value": np.random.default_rng(42).normal(size=96)})
+        fe = AutoTemporalFeatures(
+            timestamp_col="ts",
+            target_col="value",
+            frequency=alias,
+            max_lags=6,
+            include_holidays=False,
+        )
+        # Exercise the frequency-based fallback independently of seasonality.
+        monkeypatch.setattr(
+            fe.seasonality_detector, "detect", lambda *args, **kwargs: {"has_seasonality": False}
+        )
+        transformed = fe.fit_transform(df)
+
+        assert fe.detected_period_ == expected_period
+        assert {"hour", "minute", "hour_sin", "hour_cos"} <= set(transformed.columns)
+        pd.testing.assert_series_equal(transformed["hour"], df["ts"].dt.hour, check_names=False)
+        pd.testing.assert_series_equal(transformed["minute"], df["ts"].dt.minute, check_names=False)
+        assert fe.frequency == alias
+
     def test_cyclical_encoding_properties(self, simple_timeseries):
         """Test cyclical encoding mathematical properties."""
         fe = AutoTemporalFeatures(timestamp_col="date", target_col="sales")
