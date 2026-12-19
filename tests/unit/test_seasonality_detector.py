@@ -63,6 +63,37 @@ class TestSeasonalityDetector:
         assert detector.max_period == 50
         assert detector.significance_level == 0.01
 
+    @pytest.mark.parametrize("min_period", [0, -1, True, False, np.bool_(True), 2.5, "7", None])
+    def test_invalid_min_period_raises_error(self, min_period):
+        with pytest.raises(ValueError, match="min_period must be an integer >= 1"):
+            SeasonalityDetector(min_period=min_period)
+
+    @pytest.mark.parametrize("max_period", [0, -1, True, False, np.bool_(True), 2.5, "7", 1])
+    def test_invalid_max_period_raises_error(self, max_period):
+        with pytest.raises(ValueError, match="max_period must be an integer >= min_period"):
+            SeasonalityDetector(max_period=max_period)
+
+    def test_reversed_period_bounds_raise_error(self):
+        with pytest.raises(ValueError, match="max_period must be an integer >= min_period"):
+            SeasonalityDetector(min_period=30, max_period=5)
+
+    def test_equal_period_bounds_and_numpy_integers(self):
+        detector = SeasonalityDetector(min_period=np.int64(1), max_period=np.int64(1))
+        assert detector.min_period == detector.max_period == 1
+        assert type(detector.min_period) is int
+        assert type(detector.max_period) is int
+
+    @pytest.mark.parametrize("data", [np.ones(50), np.arange(3)])
+    def test_invalid_method_rejected_before_early_returns(self, data):
+        with pytest.raises(ValueError, match="method must be one of"):
+            SeasonalityDetector().detect(data, method="fftt")
+
+    def test_detect_period_seven_with_defaults(self):
+        data = np.sin(np.arange(200) * 2 * np.pi / 7)
+        result = SeasonalityDetector().detect(data)
+        assert result["has_seasonality"] is True
+        assert result["dominant_period"] == 7
+
     def test_detect_non_seasonal_series(self, non_seasonal_series):
         """Test detection on non-seasonal series."""
         detector = SeasonalityDetector()

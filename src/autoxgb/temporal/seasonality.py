@@ -31,8 +31,21 @@ class SeasonalityDetector:
         max_period: Optional[int] = None,
         significance_level: float = 0.05,
     ):
-        self.min_period = min_period
-        self.max_period = max_period
+        if (
+            isinstance(min_period, bool)
+            or not isinstance(min_period, (int, np.integer))
+            or min_period < 1
+        ):
+            raise ValueError("min_period must be an integer >= 1")
+        if max_period is not None and (
+            isinstance(max_period, bool)
+            or not isinstance(max_period, (int, np.integer))
+            or max_period < min_period
+        ):
+            raise ValueError("max_period must be an integer >= min_period")
+
+        self.min_period = int(min_period)
+        self.max_period = int(max_period) if max_period is not None else None
         self.significance_level = significance_level
 
     def detect(
@@ -56,6 +69,11 @@ class SeasonalityDetector:
                 - detected_periods: List of all detected periods
                 - has_seasonality: Boolean indicator
         """
+        # Validate method
+        valid_methods = ["auto", "fft", "acf"]
+        if method not in valid_methods:
+            raise ValueError(f"method must be one of {valid_methods}, got '{method}'")
+
         if isinstance(data, pd.Series):
             data = cast(np.ndarray, data.values)
 
@@ -71,11 +89,6 @@ class SeasonalityDetector:
 
         if len(data) < self.min_period * 2:
             return self._no_seasonality_result()
-
-        # Validate method
-        valid_methods = ["auto", "fft", "acf"]
-        if method not in valid_methods:
-            raise ValueError(f"method must be one of {valid_methods}, got '{method}'")
 
         # Detect using selected method
         if method == "auto":
