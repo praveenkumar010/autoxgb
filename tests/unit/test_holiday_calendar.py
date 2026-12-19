@@ -1,8 +1,9 @@
 """Tests for HolidayCalendar."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pandas as pd
+import pytest
 
 from autoxgb.temporal.holidays import HolidayCalendar
 
@@ -81,6 +82,53 @@ class TestHolidayCalendar:
 
         # pandas Timestamp
         assert calendar.is_custom_event(pd.Timestamp("2024-05-20"))
+
+    @pytest.mark.parametrize(
+        "registered_date",
+        [
+            "2024-11-29",
+            "2024/11/29",
+            "2024-11-29 17:30:00",
+            date(2024, 11, 29),
+            datetime(2024, 11, 29, 13),
+            pd.Timestamp("2024-11-29T18:15:00"),
+        ],
+    )
+    def test_custom_event_date_formats_match_same_calendar_day(self, registered_date):
+        calendar = HolidayCalendar(years=[2024])
+        calendar.add_custom_event("promo", [registered_date])
+        for query in (
+            "2024-11-29",
+            "2024/11/29",
+            "2024-11-29 17:30:00",
+            date(2024, 11, 29),
+            datetime(2024, 11, 29, 13),
+            pd.Timestamp("2024-11-29T18:15:00"),
+        ):
+            assert calendar.is_custom_event(query)
+
+        dates = pd.date_range("2024-11-28", "2024-11-30", freq="D")
+        features = calendar.generate_features(dates)
+        assert list(features["is_custom_event"]) == [False, True, False]
+
+    @pytest.mark.parametrize("bad_date", ["not-a-date", "", "NaT", pd.NaT])
+    def test_invalid_custom_event_date_names_event_and_preserves_existing_dates(self, bad_date):
+        calendar = HolidayCalendar(years=[2024])
+        calendar.add_custom_event("promo", ["2024-11-29"])
+
+        with pytest.raises(ValueError, match="custom event 'promo'"):
+            calendar.add_custom_event("promo", ["2024-12-20", bad_date])
+
+        assert calendar.is_custom_event("2024-11-29")
+        assert not calendar.is_custom_event("2024-12-20")
+
+    def test_equivalent_custom_event_dates_are_deduplicated(self):
+        calendar = HolidayCalendar(years=[2024])
+        calendar.add_custom_event(
+            "promo", ["2024/11/29", date(2024, 11, 29), pd.Timestamp("2024-11-29T18:15:00")]
+        )
+
+        assert calendar.custom_events["promo"] == {date(2024, 11, 29)}
 
     def test_generate_features_basic(self):
         """Test basic feature generation."""

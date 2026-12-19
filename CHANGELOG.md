@@ -153,6 +153,8 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- Custom holiday events normalise date inputs to calendar days and reject invalid
+  dates with an error identifying the event (#172).
 - `WalkForwardValidator` rejects invalid numeric fold arguments at construction,
   preventing hangs and empty training or test windows (#170).
 - Temporal features recognise pandas intraday frequency aliases `h`, `min` and `s`
