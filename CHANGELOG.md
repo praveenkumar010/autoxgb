@@ -153,6 +153,8 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- `WalkForwardValidator` rejects invalid numeric fold arguments at construction,
+  preventing hangs and empty training or test windows (#170).
 - Temporal features recognise pandas intraday frequency aliases `h`, `min` and `s`
   alongside legacy aliases when generating calendar features and selecting default periods (#169).
 - `TimeSeriesSplitter` rejects invalid `n_splits` and `test_size` values at
