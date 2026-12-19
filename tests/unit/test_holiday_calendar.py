@@ -252,10 +252,10 @@ class TestHolidayCalendar:
         # Should at least support US
         assert "US" in countries
 
-    def test_fallback_to_basic_us_holidays(self):
+    def test_fallback_to_basic_us_holidays(self, monkeypatch):
         """Test fallback to basic US holidays if library unavailable."""
-        # This will use the fallback for unsupported countries
-        calendar = HolidayCalendar(country="XX", years=[2024])
+        monkeypatch.setattr("autoxgb.temporal.holidays.HOLIDAYS_AVAILABLE", False)
+        calendar = HolidayCalendar(country="US", years=[2024])
 
         # Should still have some US holidays as fallback
         assert calendar.is_holiday("2024-01-01")  # New Year's

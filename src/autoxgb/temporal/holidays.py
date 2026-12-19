@@ -25,6 +25,10 @@ class HolidayCalendar:
         years: List of years to include holidays for
         include_custom: Whether to include custom events
 
+    Raises:
+        ValueError: If the country is not supported, or if the optional
+            ``holidays`` package is missing and the country is not ``"US"``.
+
     Example:
         >>> calendar = HolidayCalendar(country='US')
         >>> calendar.add_custom_event('Black Friday', ['2024-11-29'])
@@ -50,8 +54,20 @@ class HolidayCalendar:
         self._initialize_holidays()
 
     def _initialize_holidays(self):
-        """Initialize holiday dates for specified country and years."""
+        """Initialize holiday dates for specified country and years.
+
+        Raises:
+            ValueError: If the country is not supported by the ``holidays``
+                package, or if ``holidays`` is not installed and the country
+                is not ``"US"``.
+        """
         if not HOLIDAYS_AVAILABLE:
+            if self.country != "US":
+                raise ValueError(
+                    f"Holidays for country {self.country!r} need the 'holidays' package. "
+                    "Install it with `pip install holidays`, or use country='US' "
+                    "for the built-in US federal holidays."
+                )
             # Fallback to basic US holidays
             self._holiday_dates = self._get_basic_us_holidays()
             return
@@ -59,10 +75,13 @@ class HolidayCalendar:
         try:
             # Get holidays for specified country
             country_holidays = holidays_lib.country_holidays(self.country, years=self.years)
-            self._holiday_dates = set(country_holidays.keys())
-        except Exception:
-            # Fallback to basic US holidays if country not supported
-            self._holiday_dates = self._get_basic_us_holidays()
+        except NotImplementedError as exc:
+            raise ValueError(
+                f"Country {self.country!r} is not supported by the 'holidays' package. "
+                "Use a supported country code such as 'US' or 'GB'; "
+                "HolidayCalendar.get_supported_countries() lists them."
+            ) from exc
+        self._holiday_dates = set(country_holidays.keys())
 
     def _ensure_years_covered(
         self, dates: Union[pd.Series, pd.DatetimeIndex]

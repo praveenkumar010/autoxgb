@@ -1,5 +1,6 @@
 """Time-series decomposition methods."""
 
+from types import SimpleNamespace
 from typing import Dict, Optional, Union, cast
 
 import numpy as np
@@ -105,6 +106,12 @@ class TimeSeriesDecomposer:
                 f"for period={period}, got {len(data)}"
             )
 
+        # STL is additive. On the log scale its components describe multiplicative factors.
+        if self.model == "multiplicative":
+            if (data <= 0).any():
+                raise ValueError("Multiplicative STL decomposition requires strictly positive data")
+            data = cast(pd.Series, np.log(data))
+
         stl = STL(
             data,
             period=period,
@@ -114,7 +121,14 @@ class TimeSeriesDecomposer:
             trend_deg=self.trend_deg,
         )
 
-        return stl.fit()
+        result = stl.fit()
+        if self.model == "multiplicative":
+            return SimpleNamespace(
+                trend=np.exp(result.trend),
+                seasonal=np.exp(result.seasonal),
+                resid=np.exp(result.resid),
+            )
+        return result
 
     def _decompose_classical(self, data: pd.Series, period: int):
         """Decompose using classical method."""
