@@ -267,7 +267,7 @@ class DriftDetector:
 
         if unique_baseline <= 20 and unique_new <= 20:
             # Treat as categorical (classification)
-            method = "chi2"
+            method = self.categorical_method
             baseline_series = pd.Series(baseline_predictions)
             new_series = pd.Series(new_predictions)
             drift_detected, p_value, statistic = self._detect_categorical_drift(
@@ -275,7 +275,7 @@ class DriftDetector:
             )
         else:
             # Treat as numerical (regression)
-            method = "ks"
+            method = self.numerical_method
             baseline_series = pd.Series(baseline_predictions)
             new_series = pd.Series(new_predictions)
             drift_detected, p_value, statistic = self._detect_numerical_drift(

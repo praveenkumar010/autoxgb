@@ -221,6 +221,38 @@ def test_prediction_drift_detection(sample_data):
     assert result["prediction_drift"]["drift_detected"]
 
 
+@pytest.mark.parametrize("method", ["chi2", "psi"])
+def test_categorical_prediction_drift_reports_configured_method(method):
+    """Discrete predictions report the categorical test that actually ran."""
+    baseline = np.repeat([0, 1], [60, 40])
+    current = np.repeat([0, 1], [20, 80])
+    data = pd.DataFrame({"feature": np.arange(100)})
+    detector = DriftDetector(
+        baseline_data=data, baseline_predictions=baseline, categorical_method=method
+    )
+
+    prediction = detector.detect_drift(data, new_predictions=current)["prediction_drift"]
+
+    assert prediction["drift_detected"]
+    assert prediction["method"] == method
+
+
+@pytest.mark.parametrize("method", ["ks", "wasserstein"])
+def test_numerical_prediction_drift_reports_configured_method(method):
+    """Continuous predictions report the numerical test that actually ran."""
+    baseline = np.linspace(0.0, 1.0, 100)
+    current = baseline + 0.5
+    data = pd.DataFrame({"feature": np.arange(100)})
+    detector = DriftDetector(
+        baseline_data=data, baseline_predictions=baseline, numerical_method=method
+    )
+
+    prediction = detector.detect_drift(data, new_predictions=current)["prediction_drift"]
+
+    assert prediction["drift_detected"]
+    assert prediction["method"] == method
+
+
 def test_drift_history(sample_data):
     """Test drift history tracking."""
     detector = DriftDetector(baseline_data=sample_data)
