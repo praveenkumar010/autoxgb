@@ -229,3 +229,43 @@ def test_governed_fit_reports_groups_only_after_unseal(tmp_path: Path):
             assert again["error"]["code"] == "HOLDOUT_ALREADY_UNSEALED"
 
     anyio.run(run)
+
+
+def test_entity_overlap_through_mcp(tmp_path: Path):
+    frame = credit_frame().drop(columns=["chargeoff_amount", "closed_date"])
+    frame.loc[334, "loan_id"] = frame.loc[0, "loan_id"]
+    path = tmp_path / "panel.csv"
+    frame.to_csv(path, index=False)
+    ws = Workspace(tmp_path / "ws")
+
+    async def run() -> None:
+        async with client_for(create_governed_server(ws)) as client:
+
+            async def call(name, **kwargs):
+                return _payload(await client.call_tool(name, kwargs))
+
+            started = await call(
+                "start_experiment",
+                path=str(path),
+                target="default",
+                time_column="application_date",
+                holdout_start="2019-12-01",
+                entity_column="loan_id",
+                entity_disjoint=True,
+            )
+            assert started["ok"] and started["entity_disjoint"]
+            eid = started["experiment_id"]
+            report = await call("check_leakage", experiment_id=eid)
+            evidence = report["entity_overlap"]
+            assert evidence == {
+                "holdout_entities": 66,
+                "overlapping_entities": 1,
+                "share": 1 / 66,
+            }
+            blocked = await call("fit", experiment_id=eid, n_trials=1)
+            assert blocked["error"]["code"] == "LEAKAGE_DETECTED"
+            summary = await call("experiment_report", experiment_id=eid)
+            assert summary["holdout"]["state"] == "sealed"
+            assert summary["entity_overlap"] == evidence
+
+    anyio.run(run)

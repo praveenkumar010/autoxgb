@@ -87,6 +87,7 @@ class LeakageReport:
     time_column: str | None
     n_rows: int
     findings: list[LeakageFinding]
+    entity_overlap: dict[str, int | float] | None = None
 
     @property
     def errors(self) -> list[LeakageFinding]:
@@ -103,8 +104,8 @@ class LeakageReport:
 
     @property
     def columns_to_drop(self) -> list[str]:
-        """Columns behind error findings, in first-seen order."""
-        return list(dict.fromkeys(f.column for f in self.errors))
+        """Droppable columns behind error findings, in first-seen order."""
+        return list(dict.fromkeys(f.column for f in self.errors if f.code != "entity_overlap"))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -116,8 +117,12 @@ class LeakageReport:
             "n_warnings": len(self.warnings),
             "columns_to_drop": self.columns_to_drop,
             "findings": [f.to_dict() for f in self.findings],
-            "checks_run": list(CHECKS),
+            "checks_run": [
+                *CHECKS,
+                *(["entity_overlap"] if self.entity_overlap is not None else []),
+            ],
             "limitations": LIMITATIONS,
+            **({"entity_overlap": self.entity_overlap} if self.entity_overlap is not None else {}),
         }
 
     def raise_for_errors(self) -> None:
@@ -131,16 +136,62 @@ class LeakageError(GovernanceError):
     code = "LEAKAGE_DETECTED"
 
     def __init__(self, report: LeakageReport) -> None:
-        cols = ", ".join(report.columns_to_drop)
+        cols = ", ".join(dict.fromkeys(f.column for f in report.errors))
+        actions = []
+        if report.columns_to_drop:
+            actions.extend(
+                [
+                    f"Refit with drop_columns={report.columns_to_drop!r}",
+                    "Or, if a finding is a false positive, refit with acknowledged={column: reason}",
+                ]
+            )
+        if any(f.code == "entity_overlap" for f in report.errors):
+            actions.append("Start a new experiment with disjoint development and holdout entities")
         super().__init__(
             f"Leakage check found {len(report.errors)} blocking issue(s) in: {cols}",
             details=report.to_dict(),
-            next_actions=[
-                f"Refit with drop_columns={report.columns_to_drop!r}",
-                "Or, if a finding is a false positive, refit with acknowledged={column: reason}",
-            ],
+            next_actions=actions,
         )
         self.report = report
+
+
+def summarise_entity_overlap(
+    development_ids: pd.Series, holdout_ids: pd.Series
+) -> dict[str, int | float]:
+    """Count distinct holdout IDs also present in development, never target values."""
+    if development_ids.isna().any() or holdout_ids.isna().any():
+        raise GovernanceError(
+            "entity_column must not contain missing IDs in development or holdout",
+            code="INVALID_ARGUMENT",
+        )
+    development = set(development_ids.unique())
+    holdout = set(holdout_ids.unique())
+    count = len(development & holdout)
+    return {
+        "holdout_entities": len(holdout),
+        "overlapping_entities": count,
+        "share": count / len(holdout) if holdout else 0.0,
+    }
+
+
+def entity_overlap_finding(
+    entity_column: str, overlap: dict[str, int | float], disjoint: bool
+) -> LeakageFinding:
+    return LeakageFinding(
+        code="entity_overlap",
+        severity="error" if disjoint else "warning",
+        column=entity_column,
+        message=(
+            f"{overlap['overlapping_entities']} of {overlap['holdout_entities']} holdout "
+            f"entities also appear in development"
+        ),
+        suggested_action=(
+            "Start a new experiment with disjoint development and holdout entities"
+            if disjoint
+            else "Review whether overlapping entities are appropriate for the modelling question"
+        ),
+        evidence=overlap,
+    )
 
 
 def _parse_dates(series: pd.Series) -> pd.Series | None:

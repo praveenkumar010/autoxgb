@@ -622,3 +622,105 @@ def test_governed_group_options_require_valid_columns_and_a_window(
     with pytest.raises(GovernanceError, match="binary classification"):
         exp.fit(evaluation_only_columns=["region"], metric="rmse")
     assert exp.report()["counts"]["fit_attempts"] == 0
+
+
+@pytest.mark.parametrize("overlap", [False, True])
+def test_declared_entity_overlap(tmp_path: Path, overlap: bool):
+    frame = credit_frame().drop(columns=["chargeoff_amount", "closed_date"])
+    if overlap:
+        # Two holdout rows for one development entity: count distinct IDs, not rows.
+        frame.loc[334:335, "loan_id"] = frame.loc[0, "loan_id"]
+    # The holdout target can be missing; the overlap must depend only on IDs.
+    frame.loc[334:, "default"] = np.nan
+    path = tmp_path / "panel.csv"
+    frame.to_csv(path, index=False)
+    exp = GovernedExperiment.start(
+        path,
+        "default",
+        time_column="application_date",
+        holdout_start="2019-12-01",
+        entity_column="loan_id",
+        entity_disjoint=not overlap,
+        id_columns=["loan_id"],
+        workspace=Workspace(tmp_path / "ws"),
+    )
+    evidence = {
+        "holdout_entities": 65 if overlap else 66,
+        "overlapping_entities": int(overlap),
+        "share": 1 / 65 if overlap else 0.0,
+    }
+    leakage = exp.check_leakage()
+    assert leakage.to_dict()["entity_overlap"] == evidence
+    findings = [f for f in leakage.findings if f.code == "entity_overlap"]
+    assert len(findings) == int(overlap)
+    if overlap:
+        assert findings[0].severity == "warning"
+        assert findings[0].evidence == evidence
+    report = GovernedExperiment(exp.experiment_id, exp.workspace).report()
+    assert report["entity_overlap"] == evidence
+    assert report["holdout"]["state"] == "sealed"
+    assert report["holdout"]["metrics"] is None
+    fit = exp.fit(n_trials=1, n_splits=2)
+    assert "loan_id" not in fit["features"]
+    card = exp.model_card(fit["model_id"])
+    assert card["inventory"]["governance"]["entity_overlap"] == evidence
+    assert "Entity overlap" in card["markdown"]
+
+
+def test_entity_disjoint_overlap_blocks_fit(tmp_path: Path):
+    frame = credit_frame().drop(columns=["chargeoff_amount", "closed_date"])
+    frame.loc[334, "loan_id"] = frame.loc[0, "loan_id"]
+    path = tmp_path / "panel.csv"
+    frame.to_csv(path, index=False)
+    exp = GovernedExperiment.start(
+        path,
+        "default",
+        time_column="application_date",
+        holdout_start="2019-12-01",
+        entity_column="loan_id",
+        entity_disjoint=True,
+        workspace=Workspace(tmp_path / "ws"),
+    )
+    report = exp.check_leakage()
+    assert not report.ok
+    assert report.errors[0].code == "entity_overlap"
+    assert "loan_id" not in report.columns_to_drop
+    with pytest.raises(LeakageError):
+        exp.fit(n_trials=1, acknowledged={"loan_id": "acknowledged"})
+    assert exp.report()["counts"]["fits"] == 0
+    with pytest.raises(GovernanceError):
+        exp.fit(n_trials=1, drop_columns=["loan_id"])
+    assert exp.holdout.is_sealed
+
+
+@pytest.mark.parametrize("missing_row", [0, 334])
+def test_entity_overlap_rejects_missing_ids(tmp_path: Path, missing_row: int):
+    frame = credit_frame()
+    frame.loc[missing_row, "loan_id"] = None
+    path = tmp_path / "missing.csv"
+    frame.to_csv(path, index=False)
+    with pytest.raises(GovernanceError, match="missing IDs"):
+        GovernedExperiment.start(
+            path,
+            "default",
+            time_column="application_date",
+            holdout_start="2019-12-01",
+            entity_column="loan_id",
+            workspace=Workspace(tmp_path / "ws"),
+        )
+
+
+def test_entity_overlap_requires_valid_declaration(tmp_path: Path, credit_csv: Path):
+    ws = Workspace(tmp_path / "ws")
+    for args in (
+        {"entity_disjoint": True},
+        {"entity_column": "loan_id"},
+        {
+            "entity_column": "default",
+            "time_column": "application_date",
+            "holdout_start": "2019-12-01",
+        },
+    ):
+        with pytest.raises(GovernanceError) as error:
+            GovernedExperiment.start(credit_csv, "default", workspace=ws, **args)
+        assert error.value.code == "INVALID_ARGUMENT"

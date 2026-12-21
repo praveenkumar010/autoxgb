@@ -19,6 +19,8 @@ package and the command stay `autoxgb`.
   experiments as interrupted. Stop the old server before upgrading.
 
 ### Added
+- Governed experiments can declare an entity column, report distinct entity overlap between
+  development and the sealed holdout, and block fitting when entity disjointness is required (#127).
 - A governed model keeps its out-of-time holdout sealed outside its experiment:
   `compare_models`, `autoxgb compare` and `autoxgb validate` refuse labelled rows from
   the sealed window with `HOLDOUT_SEALED` and record a `holdout_evaluated` ledger entry

@@ -45,7 +45,7 @@ in an experiment ledger, and the out-of-time holdout stays sealed until you unse
 Flow: start_experiment (declare target, time_column and holdout_start) -> check_leakage ->
 fit (repeat; compare on development metrics only) -> unseal_holdout once for the final
 candidate -> model_card. When a result has ok=false, read error.code and
-error.next_actions: LEAKAGE_DETECTED lists columns to drop; HOLDOUT_SEALED means compare on
+error.next_actions: LEAKAGE_DETECTED explains how to address findings; HOLDOUT_SEALED means compare on
 development metrics; HOLDOUT_ALREADY_UNSEALED means the one clean test is spent. Report the
 fit and trial counts with any metric. Outputs are estimates; do not present them as credit
 decisions or advice.
@@ -105,10 +105,14 @@ def create_governed_server(workspace: Workspace | None = None) -> Any:
         holdout_end: str | None = None,
         id_columns: list[str] | None = None,
         name: str | None = None,
+        entity_column: str | None = None,
+        entity_disjoint: bool = False,
     ) -> dict[str, Any]:
         """Declare an experiment on a CSV/Parquet file. With time_column, holdout_start (ISO
         date) is required: rows on or after it are sealed out-of-time rows that no fit or
-        metric can touch until unseal_holdout. id_columns are excluded from every fit."""
+        metric can touch until unseal_holdout. id_columns are excluded from every fit.
+        entity_column declares IDs for the overlap check (not model features); setting
+        entity_disjoint=true blocks fitting if any holdout IDs appear in development."""
         exp = GovernedExperiment.start(
             path,
             target,
@@ -118,6 +122,8 @@ def create_governed_server(workspace: Workspace | None = None) -> Any:
             id_columns=id_columns,
             name=name,
             workspace=ws,
+            entity_column=entity_column,
+            entity_disjoint=entity_disjoint,
         )
         return {"ok": True, **exp.spec}
 
@@ -137,7 +143,8 @@ def create_governed_server(workspace: Workspace | None = None) -> Any:
     ) -> dict[str, Any]:
         """Check the development rows for target leakage, post-dated columns, identifiers and
         row counters. Errors block fit; each finding has a code, column and suggested_action.
-        Findings on evaluation_only_columns are warnings. Pass the same columns to fit."""
+        Findings on evaluation_only_columns are warnings. Pass the same columns to fit.
+        Declared entity overlap is a warning or, if entity_disjoint is set, a blocking error."""
         return (
             experiment(experiment_id).check_leakage(drop_columns, evaluation_only_columns).to_dict()
         )

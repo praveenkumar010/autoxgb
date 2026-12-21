@@ -85,6 +85,16 @@ Time-ordered data must declare its OOT window up front: `start` with a
 without a time column can be governed too. There is then no OOT holdout, and
 the report and card say so.
 
+For panel data, declare `entity_column="account_id"` (with a time column and
+OOT window) to count distinct holdout entity IDs also present in development.
+The count and share of distinct holdout IDs appear in the leakage report,
+experiment report and model card, without using holdout labels. Nonzero
+overlap is a warning by default. If `entity_disjoint=True` is declared, any
+overlap blocks fits and cannot be cleared by dropping or acknowledging the
+entity column: start a new experiment with disjoint entities instead.
+IDs must be present on development and holdout rows. The entity column is
+passed to the trainer for entity-aware validation, not used as a feature.
+
 ### MCP
 
 ```bash
@@ -97,7 +107,7 @@ claude mcp add autoxgb-governed -e AUTOXGB_HOME="$HOME/.autoxgb" -- \
 
 | Tool | What it does |
 | --- | --- |
-| `start_experiment(path, target, time_column?, holdout_start?, holdout_end?, id_columns?, name?)` | Declare the experiment and seal the OOT window |
+| `start_experiment(path, target, time_column?, holdout_start?, holdout_end?, id_columns?, name?, entity_column?, entity_disjoint?)` | Declare the experiment and seal the OOT window |
 | `list_governed_experiments()` | Experiment declarations with `holdout_state` (sealed, unsealed or null for no holdout), `fits` and `fit_attempts` (including blocked and failed fits) |
 | `check_leakage(experiment_id, drop_columns?, evaluation_only_columns?)` | Findings on the development rows; recorded |
 | `fit(experiment_id, n_trials?, drop_columns?, acknowledged?, n_splits?, gap?, metric?, template?, calibration?, monotone_constraints?, evaluation_only_columns?, min_group_size?)` | Leakage check, then a fit on development rows; recorded. Synchronous for now |
