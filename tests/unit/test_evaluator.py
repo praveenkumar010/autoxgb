@@ -340,6 +340,32 @@ def test_calibration_report_gives_expected_and_maximum_calibration_error():
     assert isinstance(report["ece"], float) and isinstance(report["mce"], float)
 
 
+def test_calibration_report_accepts_lists_like_arrays():
+    y = np.array([0, 1])
+    scores = np.array([0.25, 0.75])
+    bands = gains_table(y, scores)
+
+    report = calibration_report(y.tolist(), scores.tolist(), bands)
+    assert report == calibration_report(y, scores, bands)
+    assert report["brier_score"] == pytest.approx(0.0625)
+
+
+@pytest.mark.parametrize(
+    "y, scores, message",
+    [
+        ([0, 1], [[0.25], [0.75]], "equally sized"),
+        ([0, 1], [0.25], "equally sized"),
+        ([], [], "non-empty"),
+        ([0, 2], [0.25, 0.75], "binary labels"),
+        ([0, 1], [0.25, np.nan], "finite scores"),
+    ],
+)
+def test_calibration_report_rejects_invalid_inputs(y, scores, message):
+    bands = gains_table(np.array([0, 1]), np.array([0.25, 0.75]))
+    with pytest.raises(ValueError, match=message):
+        calibration_report(np.asarray(y), np.asarray(scores), bands)
+
+
 def test_ece_weights_the_gaps_by_band_count_and_mce_takes_the_largest():
     bands = _bands([(30, 0.5, 0.4), (10, 0.9, 0.5)])
     report = calibration_report(np.array([0, 1]), np.array([0.5, 0.9]), bands)

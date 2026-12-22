@@ -104,6 +104,7 @@ def calibration_report(y_true: np.ndarray, scores: np.ndarray, bands: pd.DataFra
     ``ece`` is the count-weighted mean of ``|expected - observed|`` over the bands and
     ``mce`` the largest gap. Empty bands are skipped; with none left both are nan.
     """
+    y_true, scores = _binary_inputs(y_true, scores)
     rows = [
         {"count": row.count, "expected": row.mean_score, "observed": row.bad_rate}
         for row in bands.itertuples()
@@ -114,7 +115,7 @@ def calibration_report(y_true: np.ndarray, scores: np.ndarray, bands: pd.DataFra
     )
     filled = counts > 0
     return {
-        "brier_score": float(np.mean((scores.astype(float) - y_true) ** 2)),
+        "brier_score": float(np.mean((scores - y_true) ** 2)),
         "ece": (
             float(np.sum(counts[filled] * gaps[filled]) / np.sum(counts[filled]))
             if filled.any()
