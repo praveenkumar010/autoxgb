@@ -185,6 +185,7 @@ package and the command stay `autoxgb`.
   source-map-js). Code is reformatted for black 26's stable style.
 
 ### Fixed
+- `PipelineEngine` feature-engineering steps with `scale_features=True` skip scaling when there are no numeric feature columns to scale, instead of raising a scikit-learn error (#524).
 - `PipelineEngine` feature-engineering steps build date features from text date columns instead of encoding them as categories first, which made every date 1970-01-01.
 - `PipelineEngine` preprocess steps apply `max_missing_ratio` before filling missing values, so columns with too many gaps are dropped instead of always kept.
 - `PipelineEngine` preprocess steps fill missing values in `float32`, `int32` and nullable numeric columns with the requested mean, median or zero instead of the mode.

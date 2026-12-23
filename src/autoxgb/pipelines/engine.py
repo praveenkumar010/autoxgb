@@ -451,11 +451,12 @@ class PipelineEngine:
             target_col = config.get("target_column")
             cols_to_scale = [c for c in numeric_cols if c != target_col]
 
-            from sklearn.preprocessing import StandardScaler
+            if cols_to_scale:
+                from sklearn.preprocessing import StandardScaler
 
-            scaler = StandardScaler()
-            df[cols_to_scale] = scaler.fit_transform(df[cols_to_scale])
-            context["scaler"] = scaler
+                scaler = StandardScaler()
+                df[cols_to_scale] = scaler.fit_transform(df[cols_to_scale])
+                context["scaler"] = scaler
 
         context["df"] = df
 

@@ -1,5 +1,6 @@
 """Tests for the feature-engineering step of the pipeline engine."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -49,3 +50,45 @@ def test_other_text_columns_are_still_encoded(tmp_path):
     assert result["d_month"].tolist() == [1, 2]
     assert result["c_b"].tolist() == [False, True]
     assert "c" not in result.columns
+
+
+@pytest.mark.parametrize("text_feature", [False, True])
+def test_scale_features_skips_when_there_are_no_numeric_features(tmp_path, text_feature):
+    expected = pd.DataFrame({"y": [1, 2, 3]})
+    if text_feature:
+        expected["category"] = ["a", "b", "c"]
+
+    context = {"df": expected.copy()}
+    step = PipelineStep(
+        id="features",
+        name="features",
+        step_type=StepType.FEATURE_ENGINEERING,
+        config={
+            "scale_features": True,
+            "target_column": "y",
+            "encode_categorical": False,
+        },
+    )
+    result = PipelineEngine(output_dir=str(tmp_path))._handle_feature_engineering(step, context)
+
+    pd.testing.assert_frame_equal(context["df"], expected)
+    assert "scaler" not in context
+    assert result["features_added"] == 0
+
+
+def test_scale_features_scales_numeric_feature_but_not_target(tmp_path):
+    df = pd.DataFrame({"x": [1.0, 2.0, 3.0], "y": [1, 2, 3]})
+    target = df["y"].copy()
+    context = {"df": df}
+    step = PipelineStep(
+        id="features",
+        name="features",
+        step_type=StepType.FEATURE_ENGINEERING,
+        config={"scale_features": True, "target_column": "y"},
+    )
+    result = PipelineEngine(output_dir=str(tmp_path))._handle_feature_engineering(step, context)
+
+    np.testing.assert_allclose(context["df"]["x"], [-np.sqrt(1.5), 0, np.sqrt(1.5)])
+    pd.testing.assert_series_equal(context["df"]["y"], target)
+    assert context["scaler"].n_features_in_ == 1
+    assert result["features_added"] == 0
