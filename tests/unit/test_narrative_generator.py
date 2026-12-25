@@ -57,7 +57,7 @@ def test_classification_performance_summary_accepts_legacy_auc_roc(generator):
 
 def test_regression_performance_summary(generator):
     """Test regression performance summary generation."""
-    metrics = {"mae": 2.5, "rmse": 3.2, "r2_score": 0.85, "mape": 12.3}
+    metrics = {"mae": 2.5, "rmse": 3.2, "r2_score": 0.85, "mape": 0.123}
 
     summary = generator.generate_performance_summary(
         metrics=metrics, task_type="regression", model_name="Regression Model"
