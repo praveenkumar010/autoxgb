@@ -44,7 +44,8 @@ class LLMNarrativeGenerator:
         """Generate narrative summary of model performance.
 
         Args:
-            metrics: Performance metrics
+            metrics: Performance metrics; MAPE values use the canonical fraction
+                convention (0.1 means 10%).
             task_type: 'classification' or 'regression'
             model_name: Name of the model
             context: Additional context (baseline, previous metrics, etc.)
@@ -156,6 +157,7 @@ class LLMNarrativeGenerator:
         rmse = metrics.get("rmse", 0.0)
         r2 = metrics.get("r2_score", 0.0)
         mape = metrics.get("mape", 0.0)
+        mape_percent = mape * 100
 
         # Determine performance level based on R²
         if r2 >= 0.9:
@@ -183,8 +185,8 @@ class LLMNarrativeGenerator:
         narrative += "This metric penalizes larger errors more heavily.\n"
 
         if mape > 0:
-            narrative += f"- **Mean Absolute Percentage Error (MAPE)**: {mape:.1f}% - "
-            narrative += f"Predictions are typically off by {mape:.1f}% from actual values.\n"
+            narrative += f"- **Mean Absolute Percentage Error (MAPE)**: {mape_percent:.1f}% - "
+            narrative += f"Predictions are typically off by {mape_percent:.1f}% from actual values.\n"
 
         narrative += "\n"
 
@@ -205,7 +207,7 @@ class LLMNarrativeGenerator:
         narrative += "### 💡 Recommendations\n\n"
         if r2 < 0.7:
             narrative += "- Explore additional features or feature interactions\n"
-        if mape > 20:
+        if mape_percent > 20:
             narrative += "- High MAPE suggests predictions may be unreliable for some ranges\n"
         if rmse > mae * 2:
             narrative += "- Investigate outliers and consider robust regression techniques\n"
