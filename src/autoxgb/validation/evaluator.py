@@ -248,7 +248,8 @@ class ModelEvaluator:
             y_pred: Predicted values
 
         Returns:
-            metrics: Regression metrics
+            Regression metrics. MAPE is stored as a fraction (0.1 means 10%),
+            matching scikit-learn's mean_absolute_percentage_error.
         """
         metrics: Dict[str, float] = {}
 
@@ -326,7 +327,7 @@ class ModelEvaluator:
             lines.append(f"R²:   {self.metrics['r2']:.4f}")
 
             if "mape" in self.metrics:
-                lines.append(f"MAPE: {self.metrics['mape']:.4f}")
+                lines.append(f"MAPE: {self.metrics['mape']:.2%}")
 
         lines.append("=" * 60)
 
