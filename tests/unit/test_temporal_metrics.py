@@ -448,7 +448,7 @@ class TestTemporalMetricsListInputs:
     y_train = [80.0, 90.0, 100.0, 110.0]
 
     def test_mape_list_input(self):
-        assert TemporalMetrics.mape(self.y_true, self.y_pred) == pytest.approx(100 * (0.1 / 3))
+        assert TemporalMetrics.mape(self.y_true, self.y_pred) == pytest.approx(0.1 / 3)
 
     @pytest.mark.parametrize(
         "metric",
@@ -483,7 +483,7 @@ class TestTemporalMetricsListInputs:
             lower_bound=[90.0, 190.0, 390.0],
             upper_bound=[120.0, 210.0, 410.0],
         )
-        assert result["mape"] == pytest.approx(100 * (0.1 / 3))
+        assert result["mape"] == pytest.approx(0.1 / 3)
         assert result["interval_coverage"] == 100.0
 
     @pytest.mark.parametrize(
