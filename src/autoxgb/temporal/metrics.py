@@ -137,7 +137,7 @@ class TemporalMetrics:
             y_pred: Predicted values
 
         Returns:
-            MAPE score (percentage, lower is better)
+            MAPE score (fraction, lower is better; multiply by 100 for display)
         """
         y_true, y_pred = _as_pair(y_true, y_pred)
 
@@ -155,7 +155,7 @@ class TemporalMetrics:
             return float("inf")
 
         mape_values = np.abs((y_true[mask] - y_pred[mask]) / y_true[mask])
-        return float(100 * np.mean(mape_values))
+        return float(np.mean(mape_values))
 
     @staticmethod
     def rmsse(
