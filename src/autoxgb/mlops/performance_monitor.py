@@ -406,10 +406,10 @@ class PerformanceMonitor:
             for metric, value in recent["metrics"].items():
                 if _is_finite_number(value):
                     sections.append(
-                    f"- **{metric}:** {value * 100:.2f}%"
-                    if metric == "mape"
-                    else f"- **{metric}:** {value:.4f}"
-                )
+                        f"- **{metric}:** {value * 100:.2f}%"
+                        if metric == "mape"
+                        else f"- **{metric}:** {value:.4f}"
+                    )
                 else:
                     sections.append(f"- **{metric}:** {value}")
             sections.append("")
