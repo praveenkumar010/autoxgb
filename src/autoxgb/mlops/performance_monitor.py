@@ -98,7 +98,8 @@ class PerformanceMonitor:
             metadata: Additional metadata (e.g., data source, model version)
 
         Returns:
-            Dictionary of calculated metrics
+            Dictionary of calculated metrics. MAPE is a fraction (0.1 means 10%),
+            consistent with scikit-learn; convert to percent only when displaying it.
         """
         if timestamp is None:
             timestamp = datetime.now()
@@ -201,9 +202,9 @@ class PerformanceMonitor:
             metrics["rmse"] = float(np.sqrt(metrics["mse"]))
             metrics["r2"] = float(r2_score(y_true, y_pred))
 
-            # MAPE (if no zeros in y_true)
+            # MAPE is stored as a fraction (0.1 means 10%), matching sklearn.
             if not np.any(y_true == 0):
-                metrics["mape"] = float(np.mean(np.abs((y_true - y_pred) / y_true)) * 100)
+                metrics["mape"] = float(np.mean(np.abs((y_true - y_pred) / y_true)))
         except Exception as e:
             metrics["error"] = str(e)
 
@@ -387,7 +388,11 @@ class PerformanceMonitor:
         if self.baseline_metrics:
             sections.append("## Baseline Metrics\n")
             for metric, value in self.baseline_metrics.items():
-                sections.append(f"- **{metric}:** {value:.4f}")
+                sections.append(
+                    f"- **{metric}:** {value * 100:.2f}%"
+                    if metric == "mape"
+                    else f"- **{metric}:** {value:.4f}"
+                )
             sections.append("")
 
         # Recent performance
@@ -400,7 +405,11 @@ class PerformanceMonitor:
             sections.append("### Metrics\n")
             for metric, value in recent["metrics"].items():
                 if _is_finite_number(value):
-                    sections.append(f"- **{metric}:** {value:.4f}")
+                    sections.append(
+                    f"- **{metric}:** {value * 100:.2f}%"
+                    if metric == "mape"
+                    else f"- **{metric}:** {value:.4f}"
+                )
                 else:
                     sections.append(f"- **{metric}:** {value}")
             sections.append("")
