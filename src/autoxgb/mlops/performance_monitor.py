@@ -424,8 +424,16 @@ class PerformanceMonitor:
                     if "message" in degraded:
                         sections.append(f"  - {degraded['message']}")
                         continue
-                    sections.append(f"  - Baseline: {degraded['baseline']:.4f}")
-                    sections.append(f"  - Current: {degraded['current']:.4f}")
+                    sections.append(
+                        f"  - Baseline: {degraded['baseline'] * 100:.2f}%"
+                        if degraded["metric"] == "mape"
+                        else f"  - Baseline: {degraded['baseline']:.4f}"
+                    )
+                    sections.append(
+                        f"  - Current: {degraded['current'] * 100:.2f}%"
+                        if degraded["metric"] == "mape"
+                        else f"  - Current: {degraded['current']:.4f}"
+                    )
                     change_pct = degraded["change_pct"]
                     if change_pct is None:
                         sections.append("  - Change: n/a (zero baseline)")
