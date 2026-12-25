@@ -95,8 +95,9 @@ def test_evaluator_regression_mape_present_without_zero_actuals():
     evaluator = ModelEvaluator(task="regression")
     metrics = evaluator.evaluate(np.array([10.0, 20.0, 30.0]), np.array([11.0, 19.0, 30.0]))
 
-    assert "mape" in metrics
+    assert metrics["mape"] == pytest.approx((0.1 + 0.05 + 0.0) / 3)
     assert np.isfinite(metrics["mape"])
+    assert "MAPE: 5.00%" in evaluator.generate_report()
 
 
 def test_evaluator_auto_task_detection():
