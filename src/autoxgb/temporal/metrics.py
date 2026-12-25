@@ -48,7 +48,8 @@ def _seasonal_pair(y_train: MetricInput, seasonal_period: int) -> Tuple[np.ndarr
 class TemporalMetrics:
     """Calculate specialized metrics for time-series forecasting.
 
-    Includes scale-independent metrics like MASE and SMAPE.
+    Includes scale-independent metrics like MASE and SMAPE. MAPE values are fractions
+    (0.1 means 10%); SMAPE remains expressed as a percentage.
 
     Example:
         >>> metrics = TemporalMetrics()
