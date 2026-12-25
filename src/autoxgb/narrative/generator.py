@@ -239,8 +239,14 @@ class LLMNarrativeGenerator:
                 direction = "improved" if is_improvement else "declined"
                 emoji = "✅" if is_improvement else "⚠️"
 
+                if metric == "mape":
+                    baseline_display = f"{baseline_value:.1%}"
+                    current_display = f"{value:.1%}"
+                else:
+                    baseline_display = f"{baseline_value:.3f}"
+                    current_display = f"{value:.3f}"
                 narrative += f"{emoji} **{metric.upper()}** {direction} by {abs(change_pct):.1f}% "
-                narrative += f"(from {baseline_value:.3f} to {value:.3f})\n"
+                narrative += f"(from {baseline_display} to {current_display})\n"
 
         return narrative + "\n"
 
@@ -388,7 +394,13 @@ class LLMNarrativeGenerator:
                 else:
                     is_improvement = change > 0
 
-                item = f"**{metric}**: {old_value:.3f} → {new_value:.3f} ({abs(change_pct):.1f}%)"
+                if metric == "mape":
+                    old_display = f"{old_value:.1%}"
+                    new_display = f"{new_value:.1%}"
+                else:
+                    old_display = f"{old_value:.3f}"
+                    new_display = f"{new_value:.3f}"
+                item = f"**{metric}**: {old_display} → {new_display} ({abs(change_pct):.1f}%)"
 
                 if is_improvement:
                     improvements.append(item)
